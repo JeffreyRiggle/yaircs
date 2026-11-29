@@ -17,6 +17,7 @@
 #define RPL_NOTOPIC 331
 #define RPL_TOPIC 332
 #define RPL_TOPICWHOTIME 333
+#define RPL_INVITING 341
 #define RPL_NAMEREPLY 353
 #define RPL_ENDOFNAMES 366
 #define ERR_NOSUCHCHANNEL 403
@@ -25,6 +26,7 @@
 #define ERR_NICKNAMEINUSE 433
 #define ERR_NICKCOLLISION 436
 #define ERR_NOTONCHANNEL 442
+#define ERR_USERONCHANNEL 443
 #define ERR_NEEDMOREPARAMS 461
 #define ERR_ALREADYREGISTERED 462
 #define ERR_BADCHANNELKEY 475
@@ -564,6 +566,79 @@ void process_list(user_t* user) {
     send_response_to_user(user, res_buffer, message_length);
 }
 
+void process_invite(user_t* user, char* nick, char* channel_name) {
+    // https://modern.ircdocs.horse/#invite-message
+    channel_t* channel = find_channel(channel_name);
+
+    if (channel == NULL) {
+        send_no_such_channel(user, channel_name);
+        return;
+    }
+
+    user_t* recipient;
+    for (int i = 0; i < sizeof(users) / sizeof(users[0]); i++) {
+        if (strcasecmp(users[i].nick, nick) == 0) {
+            recipient = &users[i];
+            break;
+        }
+    }
+
+    if (recipient == NULL) {
+        // recipient not found spec does not say what to do
+        return;
+    }
+
+    int channel_index = -1;
+    int user_on_channel = 0;
+    for (int i = 0; i < channel->participant_size; i++) {
+        if (channel->participants[i] == user) {
+            channel_index = i;
+        }
+
+        if (strcasecmp(channel->participants[i]->nick, nick) == 0) {
+            user_on_channel = 1;
+        }
+    }
+
+    if (channel_index == -1) {
+        send_not_in_channel(user, channel_name);
+        return;
+    }
+
+    char res_buffer[512];
+
+    if (user_on_channel == 1) {
+        int message_length = snprintf(
+            res_buffer, sizeof(res_buffer),
+            "%s %03d %s %s %s: is already on channel\r\n",
+            server_name, ERR_USERONCHANNEL, user->nick,
+            nick, channel_name
+        );
+
+        send_response_to_user(user, res_buffer, message_length);
+        return;
+    }
+
+    int message_length = snprintf(
+        res_buffer, sizeof(res_buffer),
+        "%s %03d %s %s %s\r\n",
+        server_name, RPL_INVITING, user->nick,
+        nick, channel_name
+    );
+    send_response_to_user(user, res_buffer, message_length);
+
+    message_length = snprintf(
+        res_buffer, sizeof(res_buffer),
+        ":%s!%s@%s INVITE %s %s\r\n",
+        user->nick,
+        user->user_name,
+        user->host_name,
+        nick,
+        channel_name
+    );
+    send_response_to_user(recipient, res_buffer, message_length);
+}
+
 int process_user_data(user_t* user, tcp_buf_t tcp_buffer) {
     printf("Message from fd %d:\r\n %s\r\n", user->fd, tcp_buffer.body);
     int terminate_session = 0;
@@ -615,6 +690,10 @@ int process_user_data(user_t* user, tcp_buf_t tcp_buffer) {
         } else if (strcasecmp(user_cmd, "LIST") == 0) {
             // TODO handle query commands
             process_list(user);
+        } else if (strcasecmp(user_cmd, "INVITE") == 0) {
+            char* nick = strtok_r(NULL, " ", &cmd_save_ptr);
+            char* channel_name = strtok_r(NULL, " ", &cmd_save_ptr);
+            process_invite(user, nick, channel_name);
         }
 
         cmd_line = strtok_r(NULL, "\r\n", &save_ptr);
