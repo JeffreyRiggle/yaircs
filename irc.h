@@ -36,6 +36,7 @@ typedef struct {
     char* created_at;
     char* key;
     user_t* participants[256];
+    int participant_size;
 } channel_t;
 
 // I don't really like this name

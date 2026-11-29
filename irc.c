@@ -182,6 +182,7 @@ channel_t* get_or_create_channel(char* channel_name, char* channel_key) {
     }
 
     channel_t* new_channel = &channels[next_channel_index++];
+    new_channel->participant_size = 0;
 
     char* cn_dest = malloc(sizeof(channel_name) + 1);
     strcpy(cn_dest, channel_name);
@@ -247,7 +248,7 @@ int add_names(user_t* user, channel_t* channel, char* buffer, int buffer_size) {
         ":%s %03d %s = %s :",
         server_name, RPL_NAMEREPLY, user->nick, channel->name 
     );
-    for (int i = 0; i < sizeof(channel->participants) / sizeof(channel->participants[0]); i++) {
+    for (int i = 0; i < channel->participant_size; i++) {
         if (channel->participants[i] == NULL) {
             continue;
         }
@@ -285,13 +286,8 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
         send_response_to_user(user, res_buffer, message_length);
         return;
     }
-    
-    for (int i = 0; i < sizeof(channel->participants) / sizeof(channel->participants[0]); i++) {
-        if (channel->participants[i] == NULL) {
-            channel->participants[i] = user;
-            break;
-        }
-    }
+
+    channel->participants[channel->participant_size++] = user;
 
     // Joined channel
     int message_length = snprintf(
@@ -330,7 +326,7 @@ void process_private_message(user_t* user, char* target, char* message) {
     channel_t* channel = find_channel(target);
 
     char res_buffer[512];
-    for (int i = 0; i < sizeof(channel->participants) / sizeof(channel->participants[0]); i++) {
+    for (int i = 0; i < channel->participant_size; i++) {
         user_t* participant = channel->participants[i];
         // Don't send to self
         if (participant == NULL || participant == user) {
@@ -387,7 +383,7 @@ void process_part(user_t* user, char* channel_name, char* reason) {
     }
 
     int channel_index = -1;
-    for (int i = 0; i < sizeof(channel->participants) / sizeof(channel->participants[0]); i++) {
+    for (int i = 0; i < channel->participant_size; i++) {
         if (channel->participants[i] == user) {
             channel_index = i;
             break;
@@ -399,14 +395,15 @@ void process_part(user_t* user, char* channel_name, char* reason) {
         return;
     }
 
-    channel->participants[channel_index] = NULL;
+    channel->participant_size--;
+    channel->participants[channel_index] = channel->participants[channel->participant_size];
 
     if (reason == NULL) {
         return;
     }
 
     char res_buffer[512];
-    for (int i = 0; i < sizeof(channel->participants) / sizeof(channel->participants[0]); i++) {
+    for (int i = 0; i < channel->participant_size; i++) {
         user_t* participant = channel->participants[i];
         // Don't send to self
         if (participant == NULL || participant == user) {
@@ -438,7 +435,7 @@ void process_topic(user_t* user, char* channel_name, char* topic) {
     }
 
     int channel_index = -1;
-    for (int i = 0; i < sizeof(channel->participants) / sizeof(channel->participants[0]); i++) {
+    for (int i = 0; i < channel->participant_size; i++) {
         if (channel->participants[i] == user) {
             channel_index = i;
             break;
@@ -460,7 +457,7 @@ void process_topic(user_t* user, char* channel_name, char* topic) {
     strcpy(dest, topic);
     channel->topic = dest;
 
-    for (int i = 0; i < sizeof(channel->participants) / sizeof(channel->participants[0]); i++) {
+    for (int i = 0; i < channel->participant_size; i++) {
         user_t* participant = channel->participants[i];
         if (participant == NULL) {
             continue;
@@ -476,20 +473,22 @@ void process_quit(user_t* user, char* reason) {
     char res_buffer[512];
     for (int i = 0; i < sizeof(channels) / sizeof(channels[0]); i++) {
         channel_t* channel = &channels[i];
-        int user_in_channel = 0;
-        for (int i = 0; i < sizeof(channel->participants) / sizeof(channel->participants[0]); i++) {
+        int channel_index = -1;
+        for (int i = 0; i < channel->participant_size; i++) {
             if (channel->participants[i] == user) {
-                channel->participants[i] = NULL;
-                user_in_channel = 1;
+                channel_index = i;
                 break;
             }
         }
 
-        if (user_in_channel == 0) {
+        if (channel_index != -1) {
             continue;
         }
 
-        for (int i = 0; i < sizeof(channel->participants) / sizeof(channel->participants[0]); i++) {
+        channel->participant_size--;
+        channel->participants[channel_index] = channel->participants[channel->participant_size];
+
+        for (int i = 0; i < channel->participant_size; i++) {
             user_t* participant = channel->participants[i];
             if (participant == NULL) {
                 continue;
@@ -542,7 +541,7 @@ void process_list(user_t* user) {
         }
 
         int participant_count = 0;
-        for (int i = 0; i < sizeof(channel.participants) / sizeof(channel.participants[0]); i++) {
+        for (int i = 0; i < channel.participant_size; i++) {
             if (channel.participants[i] != NULL) {
                 participant_count++;
             }
