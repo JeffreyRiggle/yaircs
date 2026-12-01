@@ -3,3 +3,4 @@ irc-server-repl
 main
 repl
 *.dSYM/
+.venv/
