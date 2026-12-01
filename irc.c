@@ -322,6 +322,7 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
     send_response_to_user(user, res_buffer, message_length);
 }
 
+// TODO once validation is done notice will have to change
 void process_private_message(user_t* user, char* target, char* message) {
     // https://modern.ircdocs.horse/#privmsg-message
     // TODO validation
@@ -746,6 +747,10 @@ int process_user_data(user_t* user, tcp_buf_t tcp_buffer) {
             char* channel_key = strtok_r(NULL, " ", &cmd_save_ptr);
             process_join(user, channel, channel_key);
         } else if (strcasecmp(user_cmd, "PRIVMSG") == 0) {
+            char* target = strtok_r(NULL, " ", &cmd_save_ptr);
+            char* message = strtok_r(NULL, "", &cmd_save_ptr);
+            process_private_message(user, target, message);
+        } else if (strcasecmp(user_cmd, "NOTICE") == 0) {
             char* target = strtok_r(NULL, " ", &cmd_save_ptr);
             char* message = strtok_r(NULL, "", &cmd_save_ptr);
             process_private_message(user, target, message);
