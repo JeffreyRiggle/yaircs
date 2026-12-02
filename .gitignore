@@ -1,3 +1,8 @@
+# Py cache
+__pycache__/
+*.pyc
+*$py.class
+
 irc-server
 irc-server-repl
 main

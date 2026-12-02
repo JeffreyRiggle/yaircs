@@ -126,6 +126,7 @@ void process_nick(user_t* user, char* nick) {
         nick
     );
 
+    free(user->nick);
     char *dest = malloc(sizeof(nick) + 1);
     strcpy(dest, nick);
     user->nick = dest;
@@ -726,6 +727,11 @@ int process_user_data(user_t* user, tcp_buf_t tcp_buffer) {
     while (cmd_line != NULL) {
         char *cmd_save_ptr = NULL;
         char *user_cmd = strtok_r(cmd_line, " ", &cmd_save_ptr);
+
+        if (user_cmd == NULL) {
+            cmd_line = strtok_r(NULL, "\r\n", &save_ptr);
+            continue;
+        }
 
         if (strcasecmp(user_cmd, "CAP") == 0) {
             char* cap_command = strtok_r(NULL, " ", &cmd_save_ptr);
