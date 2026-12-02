@@ -4,7 +4,6 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/socket.h>
-#include <sys/event.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <time.h>
@@ -127,9 +126,7 @@ void process_nick(user_t* user, char* nick) {
     );
 
     free(user->nick);
-    char *dest = malloc(sizeof(nick) + 1);
-    strcpy(dest, nick);
-    user->nick = dest;
+    user->nick = strdup(nick);
     send_response_to_user(user, res_buffer, message_length);
 }
 
@@ -158,14 +155,8 @@ void process_user(user_t* user, char* user_name, char* mode_param, char* real_na
         return;
     }
 
-    char *un_dest = malloc(sizeof(user_name) + 1);
-    strcpy(un_dest, user_name);
-
-    char *rn_dest = malloc(sizeof(real_name) + 1);
-    strcpy(rn_dest, real_name);
-
-    user->user_name = un_dest;
-    user->real_name = rn_dest;
+    user->user_name = strdup(user_name);
+    user->real_name = strdup(real_name);
 }
 
 channel_t* find_channel(char* name) {
@@ -178,6 +169,16 @@ channel_t* find_channel(char* name) {
     return NULL;
 }
 
+int get_channel_index(channel_t* channel) {
+    for (int i = 0; i < sizeof(channels) / sizeof(channels[0]); i++) {
+        if (&channels[i] == channel) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
 channel_t* get_or_create_channel(char* channel_name, char* channel_key) {
     channel_t* channel = find_channel(channel_name);
 
@@ -187,19 +188,23 @@ channel_t* get_or_create_channel(char* channel_name, char* channel_key) {
 
     channel_t* new_channel = &channels[next_channel_index++];
     new_channel->participant_size = 0;
-
-    char* cn_dest = malloc(sizeof(channel_name) + 1);
-    strcpy(cn_dest, channel_name);
     
-    new_channel->name = cn_dest;
+    new_channel->name = strdup(channel_name);
     
     if (channel_key != NULL) {
-        char* k_dest = malloc(sizeof(channel_key) + 1);
-        strcpy(k_dest, channel_key);
-        new_channel->key = k_dest;
+        new_channel->key = strdup(channel_key);
     }
 
     return new_channel;
+}
+
+void free_channel(channel_t* channel) {
+    int channel_index = get_channel_index(channel);
+    free(channel->topic);
+    free(channel->name);
+    free(channel->key);
+        
+    channels[channel_index] = channels[--next_channel_index];
 }
 
 char* get_current_timestamp_utc() {
@@ -403,6 +408,10 @@ void process_part(user_t* user, char* channel_name, char* reason) {
     channel->participant_size--;
     channel->participants[channel_index] = channel->participants[channel->participant_size];
 
+    if (channel->participant_size == 0) {
+        free_channel(channel);
+    }
+
     if (reason == NULL) {
         return;
     }
@@ -458,9 +467,7 @@ void process_topic(user_t* user, char* channel_name, char* topic) {
         return;
     }
 
-    char *dest = malloc(sizeof(topic) + 1);
-    strcpy(dest, topic);
-    channel->topic = dest;
+    channel->topic = strdup(topic);
 
     for (int i = 0; i < channel->participant_size; i++) {
         user_t* participant = channel->participants[i];
@@ -492,6 +499,10 @@ void process_quit(user_t* user, char* reason) {
 
         channel->participant_size--;
         channel->participants[channel_index] = channel->participants[channel->participant_size];
+
+        if (channel->participant_size == 0) {
+            free_channel(channel);
+        }
 
         for (int i = 0; i < channel->participant_size; i++) {
             user_t* participant = channel->participants[i];
@@ -530,11 +541,11 @@ void process_names(user_t* user, char* channel_name) {
 
 void process_list(user_t* user) {
     // https://modern.ircdocs.horse/#list-message
-    char res_buffer[512];
+    char res_buffer[1024];
 
     int message_length = snprintf(
         res_buffer, sizeof(res_buffer),
-        "%s %03d %s Channel: Users Name\r\n",
+        ":%s %03d %s Channel: Users Name\r\n",
         server_name, RPL_LISTSTART, user->nick
     );
 
@@ -553,16 +564,16 @@ void process_list(user_t* user) {
         }
 
         message_length += snprintf(
-            res_buffer + message_length, sizeof(res_buffer),
-            "%s %03d %s %s %d: %s\r\n",
+            res_buffer + message_length, sizeof(res_buffer) - message_length,
+            ":%s %03d %s %s %d: %s\r\n",
             server_name, RPL_LIST, user->nick,
             channel.name, participant_count, channel.topic
         );
     }
 
     message_length += snprintf(
-        res_buffer + message_length, sizeof(res_buffer),
-        "%s %03d %s: End of /LIST\r\n",
+        res_buffer + message_length, sizeof(res_buffer) - message_length,
+        ":%s %03d %s: End of /LIST\r\n",
         server_name, RPL_LISTEND, user->nick
     );
 
