@@ -1,4 +1,4 @@
-from utils import nicks, words, channel_names
+from utils import generate_nick, generate_user, generate_channel, generate_message, validate_login
 from tcp_user import TcpClient
 from locust import User, task, between
 from random import randint
@@ -13,29 +13,26 @@ class ChannelActivityTest(User):
         host, port = host_str.rsplit(":", 1)
         self.clients = []
 
+        self.channel_name = generate_channel()
+        selected_topic = generate_message(randint(1, 3))
+
         for _ in range(randint(2, 10)):
             client = TcpClient(host, int(port), self.environment.events)
             try:
                 client.connect()
-                selected_nick = nicks[randint(1, len(nicks) - 1)]
-                selected_user = nicks[randint(1, len(nicks) - 1)]
+                selected_nick = generate_nick()
+                selected_user = generate_user()
                 self.clients.append(client)
                 self.send(client, f"User {selected_user} 0 {selected_user}\r\nNick {selected_nick}\r\n".encode())
+                res = self.send_and_wait(self.clients[0], f"JOIN {self.channel_name}\r\n".encode())
+                validate_login(res)
             except Exception as e:
                 print("Got execption", e)
-                pass
 
-        self.channel_name = channel_names[randint(1, len(channel_names) - 1)]
-        selected_topic = ""
-
-        for _ in range(randint(1, 3)):
-            selected_topic += words[randint(1, len(words) - 1)] + " "
-
-        print(f"Creating channel {self.channel_name} with topic {selected_topic} and {len(self.clients)} participants")
-        self.send_and_wait(self.clients[0], f"JOIN {self.channel_name}\r\nTOPIC {self.channel_name} :{selected_topic}\r\n".encode())
+        print(f"Created channel {self.channel_name} with topic {selected_topic} and {len(self.clients)} participants")
+        self.send_and_wait(self.clients[0], f"TOPIC {self.channel_name} :{selected_topic}\r\n".encode())
 
     def on_stop(self):
-        print("Stopping")
         for client in self.clients:
             client.close()
 
@@ -47,10 +44,7 @@ class ChannelActivityTest(User):
 
     @task
     def send_message(self):
-        message = ""
-
-        for _ in range(randint(1, 3)):
-            message += words[randint(1, len(words) - 1)] + " "
+        message = generate_message(randint(1, 5))
 
         self.send(
             self.clients[randint(0, len(self.clients) - 1)],

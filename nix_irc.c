@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <time.h>
 #include "irc.h"
+#include <errno.h>
 #include "platform.h"
 
 void send_response_to_user(user_t* user, char* res_buffer, int message_length) {
@@ -191,6 +192,10 @@ int main() {
     while(1) {
         int evts = epoll_wait(epoll_fd, events, 32, -1);
         if (evts == -1) {
+            if (errno == EINTR) {
+                continue;
+            }
+
             fprintf(stderr, "epoll_wait: encountered error");
             break;
         }

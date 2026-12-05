@@ -1,5 +1,5 @@
 from tcp_user import TcpClient
-from utils import nicks
+from utils import generate_user, generate_nick
 
 from locust import User, task, between
 from random import randint
@@ -15,8 +15,8 @@ class NickTest(User):
         self.client = TcpClient(host, int(port), self.environment.events)
         try:
             self.client.connect()
-            selected_nick += nicks[randint(1, len(nicks) - 1)]
-            selected_user += nicks[randint(1, len(nicks) - 1)]
+            selected_nick += generate_nick()
+            selected_user += generate_user()
             self.send(f"User {selected_user} 0 {selected_user}\r\nNick {selected_nick}\r\n".encode())
         except Exception:
             pass

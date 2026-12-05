@@ -46,8 +46,7 @@ class TcpClient:
                 start_time=start_time,
             )
 
-    # TODO clean this up a bit
-    def send_and_recv(self, payload: bytes, name: str = "tcp_request", bufsize: int = 4096):
+    def send_and_recv(self, payload: bytes, name: str = "tcp_request", bufsize: int = 4096) -> str:
         start_time = time.time()
         start_perf = time.perf_counter()
         exception = None
@@ -59,9 +58,11 @@ class TcpClient:
             self.sock.sendall(payload)
             data = self.sock.recv(bufsize)
             response_length = len(data)
-            print(f"Got data %s", data)
+            print(f"Got data %s\n", data)
             if not data:
                 raise ConnectionError("Server closed connection without data")
+            
+            return str(data)
             
         except Exception as e:
             print(f"Closing due to exception: {e}")

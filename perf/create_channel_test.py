@@ -1,4 +1,4 @@
-from utils import nicks, words, channel_names
+from utils import generate_nick, generate_user, generate_channel
 from tcp_user import TcpClient
 from locust import User, task, between
 from random import randint
@@ -14,8 +14,8 @@ class ChannelCreateTest(User):
         self.client = TcpClient(host, int(port), self.environment.events)
         try:
             self.client.connect()
-            selected_nick += nicks[randint(1, len(nicks) - 1)]
-            selected_user += nicks[randint(1, len(nicks) - 1)]
+            selected_nick += generate_nick()
+            selected_user += generate_user()
             self.send(f"User {selected_user} 0 {selected_user}\r\nNick {selected_nick}\r\n".encode())
         except Exception:
             pass
@@ -32,7 +32,7 @@ class ChannelCreateTest(User):
 
     @task
     def create_channel(self):
-        selected_channel = channel_names[randint(1, len(channel_names) - 1)]
+        selected_channel = generate_channel()
         selected_topic = ""
 
         for _ in range(randint(1, 3)):

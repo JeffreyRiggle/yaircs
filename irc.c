@@ -160,7 +160,7 @@ void process_user(user_t* user, char* user_name, char* mode_param, char* real_na
 }
 
 channel_t* find_channel(char* name) {
-    for (int i = 0; i < sizeof(channels) / sizeof(channels[0]); i++) {
+    for (int i = 0; i < next_channel_index; i++) {
         if (channels[i].name != NULL && strcasecmp(channels[i].name, name) == 0) {
             return &channels[i];
         }
@@ -170,7 +170,7 @@ channel_t* find_channel(char* name) {
 }
 
 int get_channel_index(channel_t* channel) {
-    for (int i = 0; i < sizeof(channels) / sizeof(channels[0]); i++) {
+    for (int i = 0; i < next_channel_index; i++) {
         if (&channels[i] == channel) {
             return i;
         }
@@ -281,7 +281,7 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
     // https://modern.ircdocs.horse/#join-message
     // TODO validation
 
-    char res_buffer[512]; 
+    char res_buffer[1024]; 
     channel_t* channel = get_or_create_channel(channel_name, channel_key);
 
     if (channel->key != NULL && (channel_key == NULL || strcasecmp(channel->key, channel_key) != 0)) {
@@ -328,6 +328,19 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
     send_response_to_user(user, res_buffer, message_length);
 }
 
+void send_no_such_channel(user_t* user, char* channel_name) {
+    char res_buffer[512];
+    int message_length = snprintf(
+            res_buffer, sizeof(res_buffer),
+            ":%s %03d %s %s :No such channel\r\n",
+            server_name, ERR_NOSUCHCHANNEL,
+            user->nick ? user->nick : "*",
+            channel_name
+        );
+
+    send_response_to_user(user, res_buffer, message_length);
+}
+
 // TODO once validation is done notice will have to change
 void process_private_message(user_t* user, char* target, char* message) {
     // https://modern.ircdocs.horse/#privmsg-message
@@ -335,7 +348,12 @@ void process_private_message(user_t* user, char* target, char* message) {
     // For now lets just assume we can only support channels
     channel_t* channel = find_channel(target);
 
-    char res_buffer[512];
+    if (channel == NULL) {
+        send_no_such_channel(user, target);
+        return;
+    }
+
+    char res_buffer[1024];
     for (int i = 0; i < channel->participant_size; i++) {
         user_t* participant = channel->participants[i];
         // Don't send to self
@@ -355,19 +373,6 @@ void process_private_message(user_t* user, char* target, char* message) {
 
         send_response_to_user(participant, res_buffer, message_length);
     }
-}
-
-void send_no_such_channel(user_t* user, char* channel_name) {
-    char res_buffer[512];
-    int message_length = snprintf(
-            res_buffer, sizeof(res_buffer),
-            ":%s %03d %s %s :No such channel\r\n",
-            server_name, ERR_NOSUCHCHANNEL,
-            user->nick ? user->nick : "*",
-            channel_name
-        );
-
-    send_response_to_user(user, res_buffer, message_length);
 }
 
 void send_not_in_channel(user_t* user, char* channel_name) {
@@ -416,7 +421,7 @@ void process_part(user_t* user, char* channel_name, char* reason) {
         return;
     }
 
-    char res_buffer[512];
+    char res_buffer[1024];
     for (int i = 0; i < channel->participant_size; i++) {
         user_t* participant = channel->participants[i];
         // Don't send to self
@@ -440,7 +445,7 @@ void process_part(user_t* user, char* channel_name, char* reason) {
 
 void process_topic(user_t* user, char* channel_name, char* topic) {
     // https://modern.ircdocs.horse/#topic-message
-    char res_buffer[512]; 
+    char res_buffer[1024]; 
     channel_t* channel = find_channel(channel_name);
 
     if (channel == NULL) {
@@ -482,8 +487,8 @@ void process_topic(user_t* user, char* channel_name, char* topic) {
 
 void process_quit(user_t* user, char* reason) {
     // https://modern.ircdocs.horse/#quit-message
-    char res_buffer[512];
-    for (int i = 0; i < sizeof(channels) / sizeof(channels[0]); i++) {
+    char res_buffer[1024];
+    for (int i = 0; i < next_channel_index; i++) {
         channel_t* channel = &channels[i];
         int channel_index = -1;
         for (int i = 0; i < channel->participant_size; i++) {
@@ -549,34 +554,64 @@ void process_list(user_t* user) {
         server_name, RPL_LISTSTART, user->nick
     );
 
-    for (int i = 0; i < sizeof(channels) / sizeof(channels[0]); i++) {
+    for (int i = 0; i < next_channel_index; i++) {
         channel_t channel = channels[i];
 
         if (channel.name == NULL) {
             continue;
         }
 
-        int participant_count = 0;
-        for (int i = 0; i < channel.participant_size; i++) {
-            if (channel.participants[i] != NULL) {
-                participant_count++;
+        int bytes_used = snprintf(
+            res_buffer + message_length, sizeof(res_buffer) - message_length,
+            ":%s %03d %s %s %d : %s\r\n",
+            server_name, RPL_LIST, user->nick,
+            channel.name, channel.participant_size, channel.topic
+        );
+
+        // We overflowed the buffer with channel data
+        if (bytes_used >= sizeof(res_buffer) - message_length) {
+            send_response_to_user(user, res_buffer, message_length);
+            message_length = 0;
+            bytes_used = snprintf(
+                res_buffer, sizeof(res_buffer),
+                ":%s %03d %s %s %d : %s\r\n",
+                server_name, RPL_LIST, user->nick,
+                channel.name, channel.participant_size, channel.topic
+            );
+
+            // Just not our day
+            if (bytes_used == -1) {
+                fprintf(stderr, "Failed to write bytes on channel listing");
+                return;
             }
         }
 
-        message_length += snprintf(
-            res_buffer + message_length, sizeof(res_buffer) - message_length,
-            ":%s %03d %s %s %d: %s\r\n",
-            server_name, RPL_LIST, user->nick,
-            channel.name, participant_count, channel.topic
-        );
+        message_length += bytes_used;
     }
 
-    message_length += snprintf(
+    int bytes_used = snprintf(
         res_buffer + message_length, sizeof(res_buffer) - message_length,
         ":%s %03d %s: End of /LIST\r\n",
         server_name, RPL_LISTEND, user->nick
     );
 
+    if (bytes_used == -1) {
+        send_response_to_user(user, res_buffer, message_length);
+        message_length = 0;
+        bytes_used = snprintf(
+            res_buffer, sizeof(res_buffer),
+            ":%s %03d %s: End of /LIST\r\n",
+            server_name, RPL_LISTEND, user->nick
+        );
+
+        // Just not our day
+        if (bytes_used == -1) {
+            fprintf(stderr, "Failed to write bytes on channel listing");
+            return;
+        }
+    }
+
+    message_length += bytes_used;
     send_response_to_user(user, res_buffer, message_length);
 }
 
