@@ -1,7 +1,6 @@
-from utils import generate_nick, generate_user, generate_channel
+from utils import generate_nick, generate_user, generate_channel, generate_message
 from tcp_user import TcpClient
 from locust import User, task, between
-from random import randint
 
 class ChannelCreateTest(User):
     wait_time = between(0.5, 2)
@@ -33,13 +32,10 @@ class ChannelCreateTest(User):
     @task
     def create_channel(self):
         selected_channel = generate_channel()
-        selected_topic = ""
-
-        for _ in range(randint(1, 3)):
-            selected_topic += words[randint(1, len(words) - 1)] + " "
+        selected_topic = generate_message(10)
 
         print(f"Creating channel {selected_channel} with topic {selected_topic}")
         self.send_and_wait(f"JOIN {selected_channel}\r\nTOPIC {selected_channel} :{selected_topic}\r\n".encode())
 
         print(f"Leaving channel")
-        self.send(f"PART {selected_channel} :{words[randint(1, len(words) - 1)]}\r\n".encode())
+        self.send(f"PART {selected_channel} :{generate_message(1)}\r\n".encode())

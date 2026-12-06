@@ -8,6 +8,7 @@
 #include <netinet/in.h>
 #include <time.h>
 #include "platform.h"
+#include "probes.h"
 
 #define RLP_WELCOME 1
 #define RPL_LISTSTART 321
@@ -765,7 +766,10 @@ void process_kick(user_t* user, char* channel_name, char* nick, char* message) {
 }
 
 int process_user_data(user_t* user, tcp_buf_t tcp_buffer) {
-    printf("Message from fd %d:\r\n %s\r\n", user->fd, tcp_buffer.body);
+    if (YAIRCS_PROCESS_USER_DATA_ENTRY_ENABLED()) {
+        YAIRCS_PROCESS_USER_DATA_ENTRY(user->fd, tcp_buffer.body);
+    }
+
     int terminate_session = 0;
     char *save_ptr = NULL;
     char *cmd_line = strtok_r(tcp_buffer.body, "\r\n", &save_ptr);
@@ -851,5 +855,8 @@ int process_user_data(user_t* user, tcp_buf_t tcp_buffer) {
         send_response_to_user(user, res_buffer, message_length);
     }
 
+    if (YAIRCS_PROCESS_USER_DATA_EXIT_ENABLED()) {
+        YAIRCS_PROCESS_USER_DATA_EXIT();
+    }
     return terminate_session;
 }

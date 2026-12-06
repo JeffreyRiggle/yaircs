@@ -71,7 +71,7 @@ words = [
 
 def generate_nick():
     nick = ''
-    for _ in range(randint(1, 2)):
+    for _ in range(randint(1, 3)):
         nick += words[randint(0, len(words) - 1)]
 
     nick.capitalize()
