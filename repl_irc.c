@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "irc.h"
 #include "platform.h"
+#include "probes.h"
 
 int fd = 1;
 
@@ -14,6 +15,10 @@ void add_user() {
     printf("Adding user %d\n", fd);
     users[next_user_slot].fd = fd++;
     users[next_user_slot++].host_name = "127.0.0.1";
+
+    if (YAIRCS_USER_CONNECTED_ENABLED()) {
+        YAIRCS_USER_CONNECTED(next_user_slot);
+    }
 }
 
 void disconnect_user() {
@@ -26,6 +31,12 @@ void disconnect_user() {
 
     int ind = get_client_index(fd);
     users[ind].fd = 0;
+
+    // TODO Fix
+
+    if (YAIRCS_USER_DISCONNECTED_ENABLED()) {
+        YAIRCS_USER_DISCONNECTED(next_user_slot);
+    }
 }
 
 int main() {

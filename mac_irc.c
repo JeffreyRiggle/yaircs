@@ -10,6 +10,7 @@
 #include <time.h>
 #include "irc.h"
 #include "platform.h"
+#include "probes.h"
 
 void send_response_to_user(user_t* user, char* res_buffer, int message_length) {
     if (send(user->fd, res_buffer, message_length, MSG_NOSIGNAL) == -1) {
@@ -79,6 +80,11 @@ void process_event(struct kevent evt, int server_fd, struct kevent* change_event
 
         users[next_user_slot].fd = client_fd;
         users[next_user_slot++].host_name = get_address(&client_addr);
+
+        if (YAIRCS_USER_CONNECTED_ENABLED()) {
+            YAIRCS_USER_CONNECTED(next_user_slot);
+        }
+
         return;
     }
 
@@ -105,8 +111,12 @@ void process_event(struct kevent evt, int server_fd, struct kevent* change_event
             }
 
             if (process_user_data(&users[client_index], tcp_buffer) != 0) {
-                // TODO we are leaking sessions
                 close(target_fd);
+                // TODO Fix
+
+                if (YAIRCS_USER_DISCONNECTED_ENABLED()) {
+                    YAIRCS_USER_DISCONNECTED(next_user_slot);
+                }
             }
             return;
         }

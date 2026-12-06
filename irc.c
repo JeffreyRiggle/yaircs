@@ -196,6 +196,10 @@ channel_t* get_or_create_channel(char* channel_name, char* channel_key) {
         new_channel->key = strdup(channel_key);
     }
 
+    if (YAIRCS_CHANNEL_CREATED_ENABLED()) {
+        YAIRCS_CHANNEL_CREATED(next_channel_index);
+    }
+
     return new_channel;
 }
 
@@ -206,6 +210,10 @@ void free_channel(channel_t* channel) {
     free(channel->key);
         
     channels[channel_index] = channels[--next_channel_index];
+
+    if (YAIRCS_CHANNEL_REMOVED_ENABLED()) {
+        YAIRCS_CHANNEL_REMOVED(next_channel_index);
+    }
 }
 
 char* get_current_timestamp_utc() {

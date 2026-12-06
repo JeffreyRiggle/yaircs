@@ -20,6 +20,26 @@ extern "C" {
 
 #if !defined(DTRACE_PROBES_DISABLED) || !DTRACE_PROBES_DISABLED
 
+#define	YAIRCS_CHANNEL_CREATED(arg0) \
+do { \
+	__asm__ volatile(".reference " YAIRCS_TYPEDEFS); \
+	__dtrace_probe$yaircs$channel_created$v1$696e74(arg0); \
+	__asm__ volatile(".reference " YAIRCS_STABILITY); \
+} while (0)
+#define	YAIRCS_CHANNEL_CREATED_ENABLED() \
+	({ int _r = __dtrace_isenabled$yaircs$channel_created$v1(); \
+		__asm__ volatile(""); \
+		_r; })
+#define	YAIRCS_CHANNEL_REMOVED(arg0) \
+do { \
+	__asm__ volatile(".reference " YAIRCS_TYPEDEFS); \
+	__dtrace_probe$yaircs$channel_removed$v1$696e74(arg0); \
+	__asm__ volatile(".reference " YAIRCS_STABILITY); \
+} while (0)
+#define	YAIRCS_CHANNEL_REMOVED_ENABLED() \
+	({ int _r = __dtrace_isenabled$yaircs$channel_removed$v1(); \
+		__asm__ volatile(""); \
+		_r; })
 #define	YAIRCS_PROCESS_USER_DATA_ENTRY(arg0, arg1) \
 do { \
 	__asm__ volatile(".reference " YAIRCS_TYPEDEFS); \
@@ -40,15 +60,51 @@ do { \
 	({ int _r = __dtrace_isenabled$yaircs$process_user_data_exit$v1(); \
 		__asm__ volatile(""); \
 		_r; })
+#define	YAIRCS_USER_CONNECTED(arg0) \
+do { \
+	__asm__ volatile(".reference " YAIRCS_TYPEDEFS); \
+	__dtrace_probe$yaircs$user_connected$v1$696e74(arg0); \
+	__asm__ volatile(".reference " YAIRCS_STABILITY); \
+} while (0)
+#define	YAIRCS_USER_CONNECTED_ENABLED() \
+	({ int _r = __dtrace_isenabled$yaircs$user_connected$v1(); \
+		__asm__ volatile(""); \
+		_r; })
+#define	YAIRCS_USER_DISCONNECTED(arg0) \
+do { \
+	__asm__ volatile(".reference " YAIRCS_TYPEDEFS); \
+	__dtrace_probe$yaircs$user_disconnected$v1$696e74(arg0); \
+	__asm__ volatile(".reference " YAIRCS_STABILITY); \
+} while (0)
+#define	YAIRCS_USER_DISCONNECTED_ENABLED() \
+	({ int _r = __dtrace_isenabled$yaircs$user_disconnected$v1(); \
+		__asm__ volatile(""); \
+		_r; })
 
 
+extern void __dtrace_probe$yaircs$channel_created$v1$696e74(int);
+extern int __dtrace_isenabled$yaircs$channel_created$v1(void);
+extern void __dtrace_probe$yaircs$channel_removed$v1$696e74(int);
+extern int __dtrace_isenabled$yaircs$channel_removed$v1(void);
 extern void __dtrace_probe$yaircs$process_user_data_entry$v1$696e74$63686172202a(int, const char *);
 extern int __dtrace_isenabled$yaircs$process_user_data_entry$v1(void);
 extern void __dtrace_probe$yaircs$process_user_data_exit$v1(void);
 extern int __dtrace_isenabled$yaircs$process_user_data_exit$v1(void);
+extern void __dtrace_probe$yaircs$user_connected$v1$696e74(int);
+extern int __dtrace_isenabled$yaircs$user_connected$v1(void);
+extern void __dtrace_probe$yaircs$user_disconnected$v1$696e74(int);
+extern int __dtrace_isenabled$yaircs$user_disconnected$v1(void);
 
 #else
 
+#define	YAIRCS_CHANNEL_CREATED(arg0) \
+do { \
+	} while (0)
+#define	YAIRCS_CHANNEL_CREATED_ENABLED() (0)
+#define	YAIRCS_CHANNEL_REMOVED(arg0) \
+do { \
+	} while (0)
+#define	YAIRCS_CHANNEL_REMOVED_ENABLED() (0)
 #define	YAIRCS_PROCESS_USER_DATA_ENTRY(arg0, arg1) \
 do { \
 	} while (0)
@@ -57,6 +113,14 @@ do { \
 do { \
 	} while (0)
 #define	YAIRCS_PROCESS_USER_DATA_EXIT_ENABLED() (0)
+#define	YAIRCS_USER_CONNECTED(arg0) \
+do { \
+	} while (0)
+#define	YAIRCS_USER_CONNECTED_ENABLED() (0)
+#define	YAIRCS_USER_DISCONNECTED(arg0) \
+do { \
+	} while (0)
+#define	YAIRCS_USER_DISCONNECTED_ENABLED() (0)
 
 #endif /* !defined(DTRACE_PROBES_DISABLED) || !DTRACE_PROBES_DISABLED */
 
