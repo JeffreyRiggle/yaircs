@@ -89,6 +89,7 @@ void process_event(struct epoll_event evt, int server_fd, int epoll_fd) {
         close(target_fd);
     } else if (evt.events & EPOLLIN) {
         ssize_t bytes_read = read(target_fd, message_buffer, sizeof(message_buffer));
+        int client_index = get_client_index(target_fd);
 
         if (bytes_read > 0) {
             // NULL terminate reused buffer
@@ -100,9 +101,6 @@ void process_event(struct epoll_event evt, int server_fd, int epoll_fd) {
             tcp_buffer.body = message_buffer;
             tcp_buffer.len = bytes_read;
 
-            // TODO figure this out its not working
-            int client_index = get_client_index(target_fd);
-
             if (client_index == -1) {
                 fprintf(stderr, "Failed to find user for %d\n", target_fd);
                 close(target_fd);
@@ -111,17 +109,16 @@ void process_event(struct epoll_event evt, int server_fd, int epoll_fd) {
 
             if (process_user_data(&users[client_index], tcp_buffer) != 0) {
                 close(target_fd);
-                // TODO fix
-
-                if (YAIRCS_USER_DISCONNECTED_ENABLED()) {
-                    YAIRCS_USER_DISCONNECTED(next_user_slot);
-                }
+                disconnect_user(client_index);
             }
             return;
         }
 
         if (bytes_read == 0) {
-            printf("Unable to read data killing connection\n");
+            printf("Unable to read data killing connection and disconnecting user\n");
+            if (client_index != -1) {
+                disconnect_user(client_index);
+            }
             close(target_fd);
             return;
         }

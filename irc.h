@@ -46,12 +46,12 @@ typedef struct {
 } tcp_buf_t;
 
 extern char message_buffer[4096];
-// Consider how many users/channels we actually want to support realistically 65535 is our max
-extern user_t users[1024];
+extern user_t users[65535];
 extern int next_user_slot;
-extern channel_t channels [1024];
+extern channel_t channels [8192];
 extern int next_channel_index;
 
 int process_user_data(user_t* user, tcp_buf_t tcp_buffer);
 int get_client_index(int fd);
+void disconnect_user(int fd);
 #endif

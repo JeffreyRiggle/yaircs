@@ -34,10 +34,9 @@
 
 char* server_name = "local";
 char message_buffer[4096];
-// Consider how many users/channels we actually want to support
-user_t users[1024];
+user_t users[65535];
 int next_user_slot = 0;
-channel_t channels [1024];
+channel_t channels [8192];
 int next_channel_index = 0;
 
 void process_cap(user_t* user, char* cmd, char* args, char* arg_ptr) {
@@ -205,10 +204,16 @@ channel_t* get_or_create_channel(char* channel_name, char* channel_key) {
 
 void free_channel(channel_t* channel) {
     int channel_index = get_channel_index(channel);
-    free(channel->topic);
-    free(channel->name);
-    free(channel->key);
-        
+    if (channel->topic != NULL) {
+        free(channel->topic);
+    }
+    if (channel->name != NULL) {
+        free(channel->name);
+    }
+    if (channel->key != NULL) {
+        free(channel->key);
+    }
+    
     channels[channel_index] = channels[--next_channel_index];
 
     if (YAIRCS_CHANNEL_REMOVED_ENABLED()) {
@@ -238,6 +243,34 @@ int get_client_index(int fd) {
     }
 
     return -1;
+}
+
+void disconnect_user(int client_index) {
+    user_t current_user = users[client_index];
+    current_user.fd = 0;
+    if (current_user.host_name != NULL) {
+        free(current_user.host_name);
+        current_user.host_name = NULL;
+    }
+    if (current_user.nick != NULL) {
+        free(current_user.nick);
+        current_user.nick = NULL;
+    }
+    if (current_user.real_name != NULL) {
+        free(current_user.real_name);
+        current_user.real_name = NULL;
+    }
+    if (current_user.user_name != NULL) {
+        free(current_user.user_name);
+        current_user.user_name = NULL;
+    }
+    current_user.connection_established = 0;
+    users[client_index] = users[--next_user_slot];
+    users[next_user_slot] = current_user;
+
+    if (YAIRCS_USER_DISCONNECTED_ENABLED()) {
+        YAIRCS_USER_DISCONNECTED(next_user_slot);
+    }
 }
 
 int add_channel_topic(user_t* user, channel_t* channel, char* buffer, int buffer_size) {
