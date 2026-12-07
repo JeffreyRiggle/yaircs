@@ -1,8 +1,11 @@
 #pragma D option quiet
-pid$target:main:process_*:entry {
-    self->ts[probefunc] = timestamp;
+dtrace:::BEGIN {
     max_channels = 0;
     max_users = 0;
+}
+
+pid$target:main:process_*:entry {
+    self->ts[probefunc] = timestamp;
 }
 
 pid$target:main:process_*:return
@@ -21,7 +24,7 @@ yaircs*:::channel_created  {
 }
 
 yaircs*:::user_connected  {
-    max_users = arg0 > max_channels ? arg0 : max_channels;
+    max_users = arg0 > max_users ? arg0 : max_users;
 }
 
 yaircs*:::process_user_data_entry  {
