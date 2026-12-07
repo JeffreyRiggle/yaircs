@@ -4,11 +4,11 @@ dtrace:::BEGIN {
     max_users = 0;
 }
 
-pid$target:main:process_*:entry {
+pid$target:yaircs:process_*:entry {
     self->ts[probefunc] = timestamp;
 }
 
-pid$target:main:process_*:return
+pid$target:yaircs:process_*:return
 /self->ts[probefunc]/ {
     this->elapsed = timestamp - self->ts[probefunc];
 

@@ -3,9 +3,16 @@ __pycache__/
 *.pyc
 *$py.class
 
+# Executable by many names
 irc-server
 irc-server-repl
 main
 repl
+yaircs
 *.dSYM/
+
+# More py trash
 .venv/
+
+# perf files
+perf.csv

@@ -1,2 +1,2 @@
 #!/bin/bash
-gcc mac_irc.c irc.c -o main
+gcc mac_irc.c irc.c -o yaircs
