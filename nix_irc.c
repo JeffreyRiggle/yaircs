@@ -11,7 +11,7 @@
 #include "irc.h"
 #include <errno.h>
 #include "platform.h"
-#include "probes.h"
+#include "nix_probes.h"
 
 void send_response_to_user(user_t* user, char* res_buffer, int message_length) {
     if (send(user->fd, res_buffer, message_length, MSG_NOSIGNAL) == -1) {

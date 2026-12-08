@@ -10,9 +10,11 @@ main
 repl
 yaircs
 *.dSYM/
+*.o
 
 # More py trash
 .venv/
 
 # perf files
 perf.csv
+perf-dtrace.txt

@@ -3,7 +3,11 @@
 #include <stdlib.h>
 #include "irc.h"
 #include "platform.h"
+#ifdef MAC_OS_BUILD
 #include "probes.h"
+#else
+#include "nix_probes.h"
+#endif
 
 int fd = 1;
 
@@ -21,7 +25,7 @@ void add_user() {
     }
 }
 
-void disconnect_user() {
+void dc_user() {
     int fd;
     printf("User fd:\n");
     if (scanf("%d", &fd) != 1) {
@@ -51,7 +55,7 @@ int main() {
         if (strcasecmp(cmd, "connect\n") == 0) {
             add_user();
         } else if (strcasecmp(cmd, "disconnect\n") == 0) {
-            disconnect_user();
+            dc_user();
         } else if (strcasecmp(cmd, "send") == 0) {
             int fd = atoi(strtok_r(NULL, " ", &save_ptr));
             char* command = strtok_r(NULL, "", &save_ptr);

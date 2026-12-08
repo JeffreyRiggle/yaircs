@@ -8,7 +8,12 @@
 #include <netinet/in.h>
 #include <time.h>
 #include "platform.h"
+#ifdef MAC_OS_BUILD
 #include "probes.h"
+#else
+#include "nix_probes.h"
+#endif
+
 
 #define RLP_WELCOME 1
 #define RPL_LISTSTART 321
