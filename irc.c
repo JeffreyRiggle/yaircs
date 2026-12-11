@@ -287,6 +287,7 @@ void disconnect_user(int client_index) {
         current_user.user_name = NULL;
     }
 
+    current_user.connection_established = 0;
     users[client_index] = users[--next_user_slot];
     users[next_user_slot] = current_user;
 
