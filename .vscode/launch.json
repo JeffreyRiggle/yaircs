@@ -13,6 +13,20 @@
       "stopOnEntry": false
     },
     {
+      "name": "Debug IRC Server Nix",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/yaircs",
+      "args": [],
+      "stopAtEntry": false,
+      "cwd": "${workspaceFolder}",
+      "environment": [],
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "Build C Nix",
+    },
+    {
       "name": "Debug IRC Server REPL",
       "type": "lldb",
       "request": "launch",

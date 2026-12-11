@@ -13,6 +13,7 @@
 #else
 #include "nix_probes.h"
 #endif
+#include "assert.h"
 
 
 #define RLP_WELCOME 1
@@ -211,15 +212,20 @@ void free_channel(channel_t* channel) {
     int channel_index = get_channel_index(channel);
     if (channel->topic != NULL) {
         free(channel->topic);
+        channel->topic = NULL;
     }
     if (channel->name != NULL) {
         free(channel->name);
+        channel->name = NULL;
     }
     if (channel->key != NULL) {
         free(channel->key);
+        channel->key = NULL;
     }
     
+    channel_t current_channel = channels[channel_index];
     channels[channel_index] = channels[--next_channel_index];
+    channels[next_channel_index] = current_channel;
 
     if (YAIRCS_CHANNEL_REMOVED_ENABLED()) {
         YAIRCS_CHANNEL_REMOVED(next_channel_index);
@@ -252,7 +258,18 @@ int get_client_index(int fd) {
 
 void disconnect_user(int client_index) {
     user_t current_user = users[client_index];
-    current_user.fd = 0;
+
+    for (int i = 0; i < next_channel_index; i++) {
+        channel_t channel = channels[i];
+        for (int j = 0; j < channel.participant_size; j++) {
+            if (channel.participants[j] == &current_user) {
+                channel.participants[j] = channel.participants[--channel.participant_size];
+                channel.participants[channel.participant_size] = NULL;
+                break;
+            }
+        }
+    }
+
     if (current_user.host_name != NULL) {
         free(current_user.host_name);
         current_user.host_name = NULL;
@@ -269,7 +286,7 @@ void disconnect_user(int client_index) {
         free(current_user.user_name);
         current_user.user_name = NULL;
     }
-    current_user.connection_established = 0;
+
     users[client_index] = users[--next_user_slot];
     users[next_user_slot] = current_user;
 
@@ -298,28 +315,82 @@ int add_channel_topic(user_t* user, channel_t* channel, char* buffer, int buffer
     );
 }
 
-int add_names(user_t* user, channel_t* channel, char* buffer, int buffer_size) {
-    int message_length = message_length = snprintf(
-        buffer, buffer_size,
+int add_names(user_t* user, channel_t* channel, char* buffer, int max_buffer_size, int used_size) {
+    int message_length = used_size;
+    int bytes_used = snprintf(
+        buffer + message_length, max_buffer_size - message_length,
         ":%s %03d %s = %s :",
         server_name, RPL_NAMEREPLY, user->nick, channel->name 
     );
+
+    if (bytes_used >= max_buffer_size - message_length) {
+        send_response_to_user(user, buffer, message_length);
+        message_length = 0;
+        bytes_used = snprintf(
+            buffer, max_buffer_size,
+            ":%s %03d %s = %s :",
+            server_name, RPL_NAMEREPLY, user->nick, channel->name 
+        );
+
+        if (bytes_used == -1 || bytes_used >= max_buffer_size - message_length) {
+            fprintf(stderr, "Failed to write bytes on name listing");
+            return 0;
+        }
+    }
+
+    message_length += bytes_used;
+
     for (int i = 0; i < channel->participant_size; i++) {
-        if (channel->participants[i] == NULL) {
+        user_t* participant = channel->participants[i];
+        if (participant == NULL || participant->connection_established != 1) {
             continue;
         }
 
-        message_length += snprintf(
-            buffer + message_length, buffer_size,
+        assert(participant->nick != NULL);
+
+        bytes_used = snprintf(
+            buffer + message_length, max_buffer_size - message_length,
             " %s",
-            channel->participants[i]->nick 
+            participant->nick 
         );
+        if (bytes_used >= max_buffer_size - message_length) {
+            send_response_to_user(user, buffer, message_length);
+            message_length = 0;
+            bytes_used = snprintf(
+                buffer, max_buffer_size,
+                " %s",
+                participant->nick 
+            );
+
+            if (bytes_used == -1 || bytes_used >= max_buffer_size - message_length) {
+                fprintf(stderr, "Failed to write bytes on name listing");
+                return 0;
+            }
+        }
+
+        message_length += bytes_used;
     }
-    message_length += snprintf(
-        buffer + message_length, buffer_size,
+
+    bytes_used = snprintf(
+        buffer + message_length, max_buffer_size - message_length,
         "\r\n:%s %03d %s %s :End of /Names list\r\n",
         server_name, RPL_ENDOFNAMES, user->nick, channel->name
     );
+    if (bytes_used >= max_buffer_size - message_length) {
+        send_response_to_user(user, buffer, message_length);
+        message_length = 0;
+        bytes_used = snprintf(
+            buffer, max_buffer_size,
+            "\r\n:%s %03d %s %s :End of /Names list\r\n",
+            server_name, RPL_ENDOFNAMES, user->nick, channel->name
+        );
+        if (bytes_used == -1 || bytes_used >= max_buffer_size - message_length) {
+            fprintf(stderr, "Failed to write bytes on name listing");
+            return 0;
+        }
+    }
+
+    message_length += bytes_used;
 
     return message_length;
 }
@@ -343,7 +414,16 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
         return;
     }
 
-    channel->participants[channel->participant_size++] = user;
+    int user_on_channel = 0;
+    for (int i = 0; i < channel->participant_size; i++) {
+        if (channel->participants[i] == user) {
+            user_on_channel = i;
+        }
+    }
+
+    if (user_on_channel == 0) {
+        channel->participants[channel->participant_size++] = user;
+    }
 
     // Joined channel
     int message_length = snprintf(
@@ -354,12 +434,12 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
     );
 
     // Topic
-    message_length += add_channel_topic(user, channel, res_buffer + message_length, sizeof(res_buffer));
+    message_length += add_channel_topic(user, channel, res_buffer + message_length, sizeof(res_buffer) - message_length);
 
     // Who created the channel
     if (channel->created_by != NULL) {
         message_length += snprintf(
-            res_buffer + message_length, sizeof(res_buffer),
+            res_buffer + message_length, sizeof(res_buffer) - message_length,
             ":%s %03d %s %s %s\r\n",
             server_name, RPL_TOPICWHOTIME, channel_name,
             channel->created_by, channel->created_at
@@ -370,9 +450,11 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
     }
     
     // List of users in the channel
-    message_length += add_names(user, channel, res_buffer + message_length, sizeof(res_buffer));
+    message_length = add_names(user, channel, res_buffer, sizeof(res_buffer), message_length);
 
-    send_response_to_user(user, res_buffer, message_length);
+    if (message_length > 0) {
+        send_response_to_user(user, res_buffer, message_length);
+    }
 }
 
 void send_no_such_channel(user_t* user, char* channel_name) {
@@ -457,8 +539,8 @@ void process_part(user_t* user, char* channel_name, char* reason) {
         return;
     }
 
-    channel->participant_size--;
-    channel->participants[channel_index] = channel->participants[channel->participant_size];
+    channel->participants[channel_index] = channel->participants[--channel->participant_size];
+    channel->participants[channel->participant_size] = NULL;
 
     if (channel->participant_size == 0) {
         free_channel(channel);
@@ -586,9 +668,12 @@ void process_names(user_t* user, char* channel_name) {
         return;
     }
 
-    char res_buffer[512];
-    int message_length = add_names(user, channel, res_buffer, sizeof(res_buffer));
-    send_response_to_user(user, res_buffer, message_length);
+    char res_buffer[1024];
+    int message_length = add_names(user, channel, res_buffer, sizeof(res_buffer), 0);
+
+    if (message_length > 0) {
+        send_response_to_user(user, res_buffer, message_length);
+    }
 }
 
 void process_list(user_t* user) {

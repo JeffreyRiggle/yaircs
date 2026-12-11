@@ -116,10 +116,10 @@ void process_event(struct epoll_event evt, int server_fd, int epoll_fd) {
 
         if (bytes_read == 0) {
             printf("Unable to read data killing connection and disconnecting user\n");
+            close(target_fd);
             if (client_index != -1) {
                 disconnect_user(client_index);
             }
-            close(target_fd);
             return;
         }
 

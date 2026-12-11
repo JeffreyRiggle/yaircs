@@ -27,6 +27,23 @@
       }
     },
     {
+      "label": "Build C Nix",
+      "type": "shell",
+      "command": "/bin/bash",
+      "args": [
+        "${workspaceFolder}/build-debug-nix.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$gcc"],
+      "detail": "Build YAIRCS with GCC and DTrace debug symbols"
+    },
+    {
       "label": "Build C REPL",
       "type": "process",
       "command": "clang",

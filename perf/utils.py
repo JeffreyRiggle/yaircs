@@ -69,6 +69,10 @@ words = [
     'tiger', 'topaz', 'torrent', 'willow', 'zephyr'
 ]
 
+popular_channels = [
+    '#snow-bird', '#fire-panda', '#swe-rage', '#party-hard'
+]
+
 def generate_nick():
     nick = ''
     for _ in range(randint(1, 3)):
@@ -96,6 +100,8 @@ def generate_channel():
 
     return channel
 
+def get_popular_channel():
+    return popular_channels[randint(0, len(popular_channels) - 1)]
 
 def generate_message(word_count):
     message = ''
