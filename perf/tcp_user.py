@@ -1,5 +1,5 @@
-import socket
 import time
+from gevent import socket, spawn
 
 class TcpClient:
     def __init__(self, host, port, events, timeout=5.0):
@@ -8,16 +8,51 @@ class TcpClient:
         self.events = events
         self.timeout = timeout
         self.sock = None
+        self.receiver = None
+        self.bytes_received = 0
+        self.receive_error = None
+
+    def start_receiver(self):
+        self.receiver = spawn(self.receive_loop)
+
+    def receive_loop(self):
+        while True:
+            try:
+                data = self.sock.recv(65536)
+
+                if not data:
+                    self.receive_error = ConnectionError(
+                        "Server closed connection"
+                    )
+                    break
+
+                self.bytes_received += len(data)
+
+            except socket.timeout:
+                continue
+
+            except OSError as e:
+                self.receive_error = e
+                break
 
     def connect(self):
         self.sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
 
     def close(self):
-        if self.sock:
-            try:
-                self.sock.close()
-            finally:
-                self.sock = None
+        if self.receiver is not None:
+            self.receiver.kill()
+            self.receiver = None
+
+        if self.sock is not None:
+            self.sock.close()
+            self.sock = None
+
+    def validate_socket(self):
+        if not self.sock:
+            raise ConnectionError("Socket is closed")
+
+        if self.receive_error is not None:
+            raise self.receive_error
 
     def send_no_wait(self, payload: bytes, name: str = "tcp_request", bufsize: int = 4096):
         start_time = time.time()
@@ -26,8 +61,8 @@ class TcpClient:
         response_length = 0
     
         try:
-            if not self.sock:
-                self.connect()
+            self.validate_socket()
+
             self.sock.sendall(payload)
             
         except Exception as e:
@@ -53,8 +88,7 @@ class TcpClient:
         response_length = 0
 
         try:
-            if not self.sock:
-                self.connect()
+            self.validate_socket()
             self.sock.sendall(payload)
             data = self.sock.recv(bufsize)
             response_length = len(data)

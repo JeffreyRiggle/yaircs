@@ -444,7 +444,7 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
             channel->created_by, channel->created_at
         );
     } else {
-        channel->created_by = strdup(user->nick);
+        channel->created_by = strdup(user->nick ? user->nick : "*");
         channel->created_at = get_current_timestamp_utc();
     }
     
@@ -482,22 +482,21 @@ void process_private_message(user_t* user, char* target, char* message) {
     }
 
     char res_buffer[1024];
+    int message_length = snprintf(
+        res_buffer, sizeof(res_buffer),
+        ":%s!%s@%s PRIVMSG %s %s\r\n",
+        user->nick,
+        user->user_name,
+        user->host_name,
+        target,
+        message
+    );
     for (int i = 0; i < channel->participant_size; i++) {
         user_t* participant = channel->participants[i];
         // Don't send to self
         if (participant == NULL || participant == user) {
             continue;
         }
-        
-        int message_length = snprintf(
-            res_buffer, sizeof(res_buffer),
-            ":%s!%s@%s PRIVMSG %s %s\r\n",
-            user->nick,
-            user->user_name,
-            user->host_name,
-            target,
-            message
-        );
 
         send_response_to_user(participant, res_buffer, message_length);
     }
@@ -551,22 +550,21 @@ void process_part(user_t* user, char* channel_name, char* reason) {
     }
 
     char res_buffer[1024];
+    int message_length = snprintf(
+        res_buffer, sizeof(res_buffer),
+        ":%s!%s@%s PRIVMSG %s %s\r\n",
+        user->nick,
+        user->user_name,
+        user->host_name,
+        channel_name,
+        reason
+    );
     for (int i = 0; i < channel->participant_size; i++) {
         user_t* participant = channel->participants[i];
         // Don't send to self
         if (participant == NULL || participant == user) {
             continue;
         }
-
-        int message_length = snprintf(
-            res_buffer, sizeof(res_buffer),
-            ":%s!%s@%s PRIVMSG %s %s\r\n",
-            user->nick,
-            user->user_name,
-            user->host_name,
-            channel_name,
-            reason
-        );
 
         send_response_to_user(participant, res_buffer, message_length);
     }
