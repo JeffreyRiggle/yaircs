@@ -35,7 +35,7 @@ typedef struct {
     char* created_by;
     char* created_at;
     char* key;
-    user_t* participants[256];
+    user_t* participants[4096];
     int participant_size;
 } channel_t;
 

@@ -13,9 +13,7 @@
 #include "probes.h"
 
 void send_response_to_user(user_t* user, char* res_buffer, int message_length) {
-    if (send(user->fd, res_buffer, message_length, MSG_NOSIGNAL) == -1) {
-        fprintf(stderr, "failed to send %d bytes to fd %d\n", message_length, user->fd);
-    }
+    send(user->fd, res_buffer, message_length, MSG_NOSIGNAL);
 }
 
 char* get_address(void *addr) {

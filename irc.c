@@ -209,24 +209,16 @@ channel_t* get_or_create_channel(char* channel_name, char* channel_key) {
 }
 
 void free_channel(channel_t* channel) {
-    int channel_index = get_channel_index(channel);
-    if (channel->topic != NULL) {
-        free(channel->topic);
-        channel->topic = NULL;
-    }
-    if (channel->name != NULL) {
-        free(channel->name);
-        channel->name = NULL;
-    }
-    if (channel->key != NULL) {
-        free(channel->key);
-        channel->key = NULL;
-    }
+    free(channel->topic);
+    free(channel->name);
+    free(channel->key);
+    free(channel->created_at);
+    free(channel->created_by);
     
-    channel_t current_channel = channels[channel_index];
-    channels[channel_index] = channels[--next_channel_index];
-    channels[next_channel_index] = current_channel;
-
+    channel_t* last_channel = &channels[--next_channel_index];
+    *channel = *last_channel;
+    *last_channel = (channel_t){0};
+    
     if (YAIRCS_CHANNEL_REMOVED_ENABLED()) {
         YAIRCS_CHANNEL_REMOVED(next_channel_index);
     }
@@ -257,39 +249,39 @@ int get_client_index(int fd) {
 }
 
 void disconnect_user(int client_index) {
-    user_t current_user = users[client_index];
+    user_t* current_user = &users[client_index];
+    user_t* last_user = &users[next_user_slot - 1];
 
     for (int i = 0; i < next_channel_index; i++) {
-        channel_t channel = channels[i];
-        for (int j = 0; j < channel.participant_size; j++) {
-            if (channel.participants[j] == &current_user) {
-                channel.participants[j] = channel.participants[--channel.participant_size];
-                channel.participants[channel.participant_size] = NULL;
+        channel_t* channel = &channels[i];
+        int current_user_seen = 0;
+        int last_user_seen = 0;
+        for (int j = 0; j < channel->participant_size; j++) {
+            if (channel->participants[j] == current_user) {
+                channel->participants[j] = channel->participants[--channel->participant_size];
+                channel->participants[channel->participant_size] = NULL;
+                current_user_seen = 1;
+            }
+
+            if (channel->participants[j] == last_user) {
+                channel->participants[j] = current_user;
+                last_user_seen = 1;
+            }
+
+            if (current_user_seen == 1 && last_user_seen == 1) {
                 break;
             }
         }
     }
 
-    if (current_user.host_name != NULL) {
-        free(current_user.host_name);
-        current_user.host_name = NULL;
-    }
-    if (current_user.nick != NULL) {
-        free(current_user.nick);
-        current_user.nick = NULL;
-    }
-    if (current_user.real_name != NULL) {
-        free(current_user.real_name);
-        current_user.real_name = NULL;
-    }
-    if (current_user.user_name != NULL) {
-        free(current_user.user_name);
-        current_user.user_name = NULL;
-    }
+    free(current_user->host_name);
+    free(current_user->nick);
+    free(current_user->real_name);
+    free(current_user->user_name);
 
-    current_user.connection_established = 0;
-    users[client_index] = users[--next_user_slot];
-    users[next_user_slot] = current_user;
+    *current_user = *last_user;
+    *last_user = (user_t){0};
+    next_user_slot--;
 
     if (YAIRCS_USER_DISCONNECTED_ENABLED()) {
         YAIRCS_USER_DISCONNECTED(next_user_slot);
@@ -415,10 +407,16 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
         return;
     }
 
+    if (channel->participant_size >= 4096) {
+        // This is past our bounds
+        fprintf(stderr, "Too many participants in %s", channel->name);
+        return;
+    }
+
     int user_on_channel = 0;
     for (int i = 0; i < channel->participant_size; i++) {
         if (channel->participants[i] == user) {
-            user_on_channel = i;
+            user_on_channel = 1;
         }
     }
 
@@ -446,7 +444,7 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
             channel->created_by, channel->created_at
         );
     } else {
-        channel->created_by = user->nick;
+        channel->created_by = strdup(user->nick);
         channel->created_at = get_current_timestamp_utc();
     }
     
@@ -545,6 +543,7 @@ void process_part(user_t* user, char* channel_name, char* reason) {
 
     if (channel->participant_size == 0) {
         free_channel(channel);
+        return;
     }
 
     if (reason == NULL) {
@@ -628,7 +627,7 @@ void process_quit(user_t* user, char* reason) {
             }
         }
 
-        if (channel_index != -1) {
+        if (channel_index == -1) {
             continue;
         }
 

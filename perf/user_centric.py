@@ -41,7 +41,7 @@ class UserCentric(User):
         else:
             channel_name = generate_channel()
 
-        if channel_name in self.join_channels:
+        if channel_name in self.joined_channels:
             # TODO handle this
             print(f"Double joining channel {channel_name}")
         

@@ -114,5 +114,5 @@ def generate_message(word_count):
     return message
 
 def validate_login(response: str):
-    if "431" in response or "432" in response or "433" in response or "436" in response or "462" in response:
+    if response == None or "431" in response or "432" in response or "433" in response or "436" in response or "462" in response:
         raise RescheduleTaskImmediately()
