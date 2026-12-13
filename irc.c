@@ -192,6 +192,10 @@ channel_t* get_or_create_channel(char* channel_name, char* channel_key) {
         return channel;
     }
 
+    if (next_channel_index >= 8192) {
+        return NULL;
+    }
+
     channel_t* new_channel = &channels[next_channel_index++];
     new_channel->participant_size = 0;
     
@@ -394,6 +398,11 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
 
     char res_buffer[1024]; 
     channel_t* channel = get_or_create_channel(channel_name, channel_key);
+
+    if (channel == NULL) {
+        // Sorry bro overflow
+        return;
+    }
 
     if (channel->key != NULL && (channel_key == NULL || strcasecmp(channel->key, channel_key) != 0)) {
         int message_length = snprintf(
