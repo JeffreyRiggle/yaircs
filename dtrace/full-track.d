@@ -27,10 +27,6 @@ yaircs*:::user_connected  {
     max_users = arg0 > max_users ? arg0 : max_users;
 }
 
-yaircs*:::process_user_data_entry  {
-    printf("%s(%d, \"%s\")\n", probefunc, arg0, copyinstr(arg1));
-}
-
 dtrace:::END {
     printf("---------RUN OVER---------\n");
     printa("%-32s %@12d %@12d %@12d\n",

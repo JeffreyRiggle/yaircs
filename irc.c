@@ -346,17 +346,18 @@ int add_names(user_t* user, channel_t* channel, char* buffer, int max_buffer_siz
         assert(participant->nick != NULL);
 
         bytes_used = snprintf(
-            buffer + message_length, max_buffer_size - message_length,
+            buffer + message_length, max_buffer_size - message_length - 2,
             " %s",
             participant->nick 
         );
-        if (bytes_used >= max_buffer_size - message_length) {
-            send_response_to_user(user, buffer, message_length);
+        if (bytes_used >= max_buffer_size - message_length - 2) {
+            bytes_used = snprintf(buffer + message_length, max_buffer_size - message_length, "\r\n");
+            send_response_to_user(user, buffer, message_length + bytes_used);
             message_length = 0;
             bytes_used = snprintf(
                 buffer, max_buffer_size,
-                " %s",
-                participant->nick 
+                ":%s %03d %s = %s : %s",
+                server_name, RPL_NAMEREPLY, user->nick, channel->name, participant->nick 
             );
 
             if (bytes_used == -1 || bytes_used >= max_buffer_size - message_length) {
@@ -416,7 +417,7 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
         return;
     }
 
-    if (channel->participant_size >= 4096) {
+    if (channel->participant_size >= 4095) {
         // This is past our bounds
         fprintf(stderr, "Too many participants in %s", channel->name);
         return;
@@ -424,7 +425,7 @@ void process_join(user_t* user, char* channel_name, char* channel_key) {
 
     int user_on_channel = 0;
     for (int i = 0; i < channel->participant_size; i++) {
-        if (channel->participants[i] == user) {
+        if (strcasecmp(channel->participants[i]->nick, user->nick) == 0) {
             user_on_channel = 1;
         }
     }
