@@ -609,6 +609,9 @@ void process_topic(user_t* user, char* channel_name, char* topic) {
         return;
     }
 
+    if (channel->topic != NULL) {
+        free(channel->topic);
+    }
     channel->topic = strdup(topic);
 
     for (int i = 0; i < channel->participant_size; i++) {
