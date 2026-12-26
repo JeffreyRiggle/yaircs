@@ -8,7 +8,22 @@ pid$target:yaircs:process_*:entry {
     self->ts[probefunc] = timestamp;
 }
 
+pid$target:yaircs:send_response_to_user:entry {
+    self->ts[probefunc] = timestamp;
+}
+
 pid$target:yaircs:process_*:return
+/self->ts[probefunc]/ {
+    this->elapsed = timestamp - self->ts[probefunc];
+
+    @calls[probefunc] = count();
+    @avg_ns[probefunc] = avg(this->elapsed);
+    @max_ns[probefunc] = max(this->elapsed);
+
+    self->ts[probefunc] = 0;
+}
+
+pid$target:yaircs:send_response_to_user:return
 /self->ts[probefunc]/ {
     this->elapsed = timestamp - self->ts[probefunc];
 
